@@ -2,7 +2,7 @@
 // BLYNK SETTINGS - REPLACE THESE PLACEHOLDERS
 // =====================================================
 #define ENABLE_BLYNK
-#define BLYNK_TEMPLATE_ID   "YOUR_BLYNK_ID"
+#define BLYNK_TEMPLATE_ID   "YOUR_BLYNK_AUTH_TOKEN"
 #define BLYNK_TEMPLATE_NAME "Smart Parking"
 #define BLYNK_AUTH_TOKEN    "YOUR_BLYNK_AUTH_TOKEN"
 #define BLYNK_PRINT Serial

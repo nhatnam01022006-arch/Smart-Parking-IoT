@@ -1,0 +1,15 @@
+# Private credentials
+secrets.h
+credentials.h
+
+# Arduino build files
+*.hex
+*.elf
+*.o
+
+# VS Code settings
+.vscode/
+
+# Temporary files
+*.log
+.DS_Store
