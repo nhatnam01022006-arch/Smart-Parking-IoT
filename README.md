@@ -26,9 +26,24 @@ The system automatically detects parking slot occupancy, controls a shared entry
 
 ## 3. Pin Assignment
 
-The GPIO assignments are defined in the ESP32 source code.
+The following table shows the GPIO connections between the ESP32 and the hardware components.
 
-Refer to the pin configuration section in `Smart_Parking.ino` for the actual connections.
+| Component | ESP32 GPIO |
+|---|---|
+| Gate Sensor A | GPIO 32 |
+| Gate Sensor B | GPIO 33 |
+| Parking Slot 1 | GPIO 34 |
+| Parking Slot 2 | GPIO 35 |
+| Parking Slot 3 | GPIO 36 |
+| Parking Slot 4 | GPIO 39 |
+| Servo Motor | GPIO 18 |
+| Red LED | GPIO 25 |
+| Yellow LED | GPIO 26 |
+| Green LED | GPIO 27 |
+| LCD SDA | GPIO 21 |
+| LCD SCL | GPIO 22 |
+
+LCD I2C address: `0x27`.
 
 ## 4. Software Requirements
 
@@ -44,7 +59,7 @@ Refer to the pin configuration section in `Smart_Parking.ino` for the actual con
 - LiquidCrystal_I2C
 - Wire
 - WiFi
-
+- ESP32 Board Package
 Install the required libraries through Arduino IDE Library Manager where applicable.
 
 ## 6. Blynk Configuration
