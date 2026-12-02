@@ -91,6 +91,26 @@ Never publish actual Wi-Fi passwords or authentication tokens.
 5. Power the hardware prototype.
 6. Open the Blynk dashboard to monitor the parking system.
 
+### Wi-Fi Data Logging
+
+The system supports local CSV data logging through Wi-Fi communication between the ESP32 and a Python server running on a laptop.
+
+**Requirements:**
+- Python 3
+- Flask or the required Python packages specified in the logger script
+- ESP32 and laptop connected to the same local network
+
+**Setup and Execution:**
+
+1. Find the laptop's IPv4 address using `ipconfig`.
+2. Configure the `DATA_LOGGER_IP` in the ESP32 firmware with the laptop's IPv4 address.
+3. Install the required Python packages.
+4. Start the Python data logger:
+   python data_logger.py
+5. Power on the ESP32 and verify that it connects to Wi-Fi.
+6. The Python server receives sensor data and records timestamps, gate sensor states, parking slot states, and occupancy counts in `parking_data.csv`.
+
+The CSV file is stored locally on the laptop and is excluded from the GitHub repository.
 ## 9. Troubleshooting
 
 | Issue | Possible Solution |
