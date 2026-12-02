@@ -1,8 +1,9 @@
 // =====================================================
-// BLYNK SETTINGS - REPLACE THESE PLACEHOLDERS
+// BLYNK SETTINGS - ENTER YOUR NEW CREDENTIALS LOCALLY
+// Do not commit real Wi-Fi passwords or Blynk Auth Tokens to GitHub.
 // =====================================================
 #define ENABLE_BLYNK
-#define BLYNK_TEMPLATE_ID   "YOUR_BLYNK_AUTH_TOKEN"
+#define BLYNK_TEMPLATE_ID   "YOUR_BLYNK_ID"
 #define BLYNK_TEMPLATE_NAME "Smart Parking"
 #define BLYNK_AUTH_TOKEN    "YOUR_BLYNK_AUTH_TOKEN"
 #define BLYNK_PRINT Serial
@@ -560,6 +561,41 @@ void printSystemStatus() {
   Serial.println("===================================");
 }
 
+// =====================================================
+// CSV DATA LOGGER OUTPUT
+// Sends one machine-readable record every second over USB Serial.
+// Format: DATA,GateA,GateB,Slot1,Slot2,Slot3,Slot4,Occupied,Available
+// Python adds the PC timestamp and stores each record in a CSV file.
+// =====================================================
+
+void sendCSVData() {
+  static unsigned long lastCSVLogAt = 0;
+  const unsigned long now = millis();
+
+  if (now - lastCSVLogAt < 1000UL) {
+    return;
+  }
+  lastCSVLogAt = now;
+
+  char csvLine[64];
+  snprintf(
+    csvLine,
+    sizeof(csvLine),
+    "DATA,%u,%u,%u,%u,%u,%u,%d,%d",
+    gateA.stable ? 1U : 0U,
+    gateB.stable ? 1U : 0U,
+    slot1.stable ? 1U : 0U,
+    slot2.stable ? 1U : 0U,
+    slot3.stable ? 1U : 0U,
+    slot4.stable ? 1U : 0U,
+    getOccupiedCount(),
+    getAvailableCount()
+  );
+
+  // One complete line makes it easy for Python to identify CSV records.
+  Serial.println(csvLine);
+}
+
 #ifdef ENABLE_BLYNK
 unsigned long lastWiFiRetryAt = 0;
 unsigned long lastBlynkRetryAt = 0;
@@ -814,6 +850,9 @@ void loop() {
   maintainBlynkConnection();
   publishBlynkState(false);
 #endif
+
+  // USB Serial data logging works with or without Blynk.
+  sendCSVData();
 
   printSystemStatus();
   delay(1);

@@ -13,3 +13,5 @@ credentials.h
 # Temporary files
 *.log
 .DS_Store
+# Generated parking data
+parking_data.csv
