@@ -1,9 +1,8 @@
 // =====================================================
-// BLYNK SETTINGS - ENTER YOUR NEW CREDENTIALS LOCALLY
-// Do not commit real Wi-Fi passwords or Blynk Auth Tokens to GitHub.
+// BLYNK SETTINGS - REPLACE THESE PLACEHOLDERS
 // =====================================================
 #define ENABLE_BLYNK
-#define BLYNK_TEMPLATE_ID   "YOUR_BLYNK_ID"
+#define BLYNK_TEMPLATE_ID   "YOUR_BLYNK_TEMPLATE_ID"
 #define BLYNK_TEMPLATE_NAME "Smart Parking"
 #define BLYNK_AUTH_TOKEN    "YOUR_BLYNK_AUTH_TOKEN"
 #define BLYNK_PRINT Serial
@@ -11,14 +10,25 @@
 char wifiSsid[] = "YOUR_WIFI_SSID";
 char wifiPass[] = "YOUR_WIFI_PASSWORD";
 
+// =====================================================
+// WI-FI CSV LOGGER CONFIGURATION
+// =====================================================
+// Set this to the laptop's IPv4 address on the SAME local Wi-Fi network.
+// Find it in Windows Terminal with: ipconfig
+const char* DATA_LOGGER_IP = "192.168.1.4";
+const uint16_t DATA_LOGGER_PORT = 5000;
+const unsigned long DATA_LOGGER_INTERVAL_MS = 1000;
+
 #include <Arduino.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <ESP32Servo.h>
+#include <string.h>
 
 #ifdef ENABLE_BLYNK
   #include <WiFi.h>
   #include <WiFiClient.h>
+  #include <HTTPClient.h>
   #include <BlynkSimpleEsp32.h>
 #endif
 
@@ -561,41 +571,6 @@ void printSystemStatus() {
   Serial.println("===================================");
 }
 
-// =====================================================
-// CSV DATA LOGGER OUTPUT
-// Sends one machine-readable record every second over USB Serial.
-// Format: DATA,GateA,GateB,Slot1,Slot2,Slot3,Slot4,Occupied,Available
-// Python adds the PC timestamp and stores each record in a CSV file.
-// =====================================================
-
-void sendCSVData() {
-  static unsigned long lastCSVLogAt = 0;
-  const unsigned long now = millis();
-
-  if (now - lastCSVLogAt < 1000UL) {
-    return;
-  }
-  lastCSVLogAt = now;
-
-  char csvLine[64];
-  snprintf(
-    csvLine,
-    sizeof(csvLine),
-    "DATA,%u,%u,%u,%u,%u,%u,%d,%d",
-    gateA.stable ? 1U : 0U,
-    gateB.stable ? 1U : 0U,
-    slot1.stable ? 1U : 0U,
-    slot2.stable ? 1U : 0U,
-    slot3.stable ? 1U : 0U,
-    slot4.stable ? 1U : 0U,
-    getOccupiedCount(),
-    getAvailableCount()
-  );
-
-  // One complete line makes it easy for Python to identify CSV records.
-  Serial.println(csvLine);
-}
-
 #ifdef ENABLE_BLYNK
 unsigned long lastWiFiRetryAt = 0;
 unsigned long lastBlynkRetryAt = 0;
@@ -747,6 +722,67 @@ void maintainBlynkConnection() {
     Blynk.run();
   }
 }
+// =====================================================
+// WI-FI CSV DATA LOGGER TASK
+// =====================================================
+// Sends a current parking-state snapshot to the Python server on the laptop.
+// This task runs separately from loop() so HTTP requests do not pause
+// the main sensor/gate polling loop.
+void dataLoggerTask(void* parameter) {
+  const String endpoint = String("http://") + DATA_LOGGER_IP + ":" +
+                          String(DATA_LOGGER_PORT) + "/log";
+  unsigned long lastErrorMessageAt = 0;
+
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(DATA_LOGGER_INTERVAL_MS));
+
+    if (WiFi.status() != WL_CONNECTED) {
+      continue;
+    }
+
+    // Snapshot the current states. Python adds the laptop-side timestamp.
+    char payload[180];
+    snprintf(
+      payload,
+      sizeof(payload),
+      "{\"gate_a\":%d,\"gate_b\":%d,\"slot_1\":%d,\"slot_2\":%d,\"slot_3\":%d,\"slot_4\":%d,\"occupied\":%d,\"available\":%d}",
+      gateA.stable ? 1 : 0,
+      gateB.stable ? 1 : 0,
+      slot1.stable ? 1 : 0,
+      slot2.stable ? 1 : 0,
+      slot3.stable ? 1 : 0,
+      slot4.stable ? 1 : 0,
+      getOccupiedCount(),
+      getAvailableCount()
+    );
+
+    WiFiClient client;
+    HTTPClient http;
+    http.setConnectTimeout(300);
+    http.setTimeout(300);
+
+    if (!http.begin(client, endpoint)) {
+      if (millis() - lastErrorMessageAt >= 10000UL) {
+        lastErrorMessageAt = millis();
+        Serial.println("[CSV LOGGER] Could not initialize HTTP connection");
+      }
+      continue;
+    }
+
+    http.addHeader("Content-Type", "application/json");
+    const int httpCode = http.POST((uint8_t*)payload, strlen(payload));
+
+    if (httpCode < 200 || httpCode >= 300) {
+      if (millis() - lastErrorMessageAt >= 10000UL) {
+        lastErrorMessageAt = millis();
+        Serial.printf("[CSV LOGGER] POST failed, HTTP code: %d\n", httpCode);
+      }
+    }
+
+    http.end();
+  }
+}
+
 #endif // ENABLE_BLYNK
 
 // =====================================================
@@ -816,6 +852,23 @@ void setup() {
   lastWiFiRetryAt = millis();
   Blynk.config(BLYNK_AUTH_TOKEN);
   Serial.println("[WiFi] Connecting in background...");
+
+  // Run HTTP CSV logging on Core 0, separate from the main gate-control loop.
+  const BaseType_t loggerTaskCreated = xTaskCreatePinnedToCore(
+    dataLoggerTask,
+    "DataLogger",
+    6144,
+    nullptr,
+    1,
+    nullptr,
+    0
+  );
+
+  if (loggerTaskCreated == pdPASS) {
+    Serial.println("[CSV LOGGER] Wi-Fi logging task started");
+  } else {
+    Serial.println("[CSV LOGGER] Failed to create logging task");
+  }
 #endif
 
   Serial.println("[SYSTEM] Ready");
@@ -850,9 +903,6 @@ void loop() {
   maintainBlynkConnection();
   publishBlynkState(false);
 #endif
-
-  // USB Serial data logging works with or without Blynk.
-  sendCSVData();
 
   printSystemStatus();
   delay(1);
