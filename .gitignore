@@ -15,3 +15,12 @@ credentials.h
 .DS_Store
 # Generated parking data
 parking_data.csv
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Generated analysis output
+/analysis_results/
+
+# Generated parking data
+/parking_data.csv

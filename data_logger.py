@@ -1,6 +1,6 @@
 """Receive Smart Parking telemetry from ESP32 over local Wi-Fi and append CSV rows.
 
-Run with: python data_logger_wifi.py
+Run with: python data_logger.py
 The ESP32 sends HTTP POST requests to http://<laptop-ip>:5000/log.
 """
 
